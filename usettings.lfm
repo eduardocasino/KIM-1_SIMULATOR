@@ -351,6 +351,7 @@ object fsettings: Tfsettings
       Top = 24
       Width = 100
       ItemHeight = 15
+      Style = csDropDownList
       TabOrder = 0
       Text = 'cmbUserBlock'
       OnChange = cmbUserBlockChange
@@ -362,6 +363,7 @@ object fsettings: Tfsettings
       Top = 24
       Width = 100
       ItemHeight = 15
+      Style = csDropDownList
       TabOrder = 1
       Text = 'cmbSystemBlock'
       OnChange = cmbSystemBlockChange
