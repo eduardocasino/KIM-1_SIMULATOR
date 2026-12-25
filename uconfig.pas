@@ -51,6 +51,8 @@ function GetDefaultSchemeBkColor(AScheme: TSchemeType): TColor;
 function GetDefaultSchemeName(AScheme: TSchemeType): string;
 function GetActiveScheme: TSchemeType;
 procedure SetActiveScheme(AScheme: TSchemeType);
+function GetConsoleTypeAhead: Boolean;
+procedure SetConsoleTypeAhead(AValue: Boolean);
 
 function GetSerialPort: string;
 function GetSerialBaudRate: TBaudRate; inline;
@@ -131,6 +133,8 @@ const
 
   DefaultSlowDown     = False;
 
+  DefaultConsoleTypeAhead = False;
+
   DefaultK1008BaseAddress = $A000;
   DefaultK1008Multiple     = 2;
   K1008DefaultUseConsoleColors = False;
@@ -163,6 +167,8 @@ var
   SerialFlow:   TFlowControl= DefaultSerialFlowControl;
 
   SlowDownVar:     Boolean = DefaultSlowDown;
+
+  ConsoleTypeAheadVar: Boolean = DefaultConsoleTypeAhead;
 
   K1008BaseAddressVar: Integer = DefaultK1008BaseAddress;
   K1008MultipleVar:     Integer = DefaultK1008Multiple;
@@ -321,6 +327,17 @@ procedure SetActiveScheme(AScheme: TSchemeType);
 begin
   ActiveScheme := AScheme;
   IniWriteOrDeleteInt('Console', 'ActiveScheme', Ord(AScheme), Ord(stGreen));
+end;
+
+function GetConsoleTypeAhead: Boolean;
+begin
+  Result := ConsoleTypeAheadVar;
+end;
+
+procedure SetConsoleTypeAhead(AValue: Boolean);
+begin
+  ConsoleTypeAheadVar := AValue;
+  IniWriteOrDeleteBool('Console', 'TypeAhead', AValue, DefaultConsoleTypeAhead);
 end;
 
 procedure SetSchemeColors(AScheme: TSchemeType; AFontColor, ABkColor: TColor);
@@ -677,6 +694,7 @@ begin
         DefaultSchemeNames[S]);
     end;
     ActiveScheme := TSchemeType(Ini.ReadInteger('Console', 'ActiveScheme', Ord(stGreen)));
+    ConsoleTypeAheadVar := Ini.ReadBool('Console', 'TypeAhead', DefaultConsoleTypeAhead);
 
     { Serial port }
     SerialPortStr   := Ini.ReadString('SerialPort',  'Port', DefaultSerialPort);
