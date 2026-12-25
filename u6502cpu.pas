@@ -637,8 +637,11 @@ begin
   SetBreak(false) ;
   StackPushByte((Pc shr 8) and $FF) ;
   StackPushByte(Pc and $FF) ;
-  StackPushByte(Processor_Status) ;
+  StackPushByte(Processor_Status or Constantbit) ;
   SetInterrupt(True) ;
+  if Is65C02
+    then
+      SetDecimal(false) ;
   Pc := (ReadMem(NMIVECTORH) shl 8) + ReadMem(NMIVECTORL) ;
   cycles := cycles + 7 ;
 end ;
