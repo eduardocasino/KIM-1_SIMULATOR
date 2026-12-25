@@ -39,7 +39,7 @@ interface
 
 uses
 
-  Classes, SysUtils, uSDShield, uk1013, ukim1imd;
+  Classes, SysUtils, uSDShield, uk1013, ukim1imd, uirqbus, u6530timer;
 
 const
 
@@ -71,6 +71,9 @@ ACIAbaseAddress = $1620 ; { 6850, equal to Corsham KIM Clone }
 var
   memory : array[0.. $FFFF] of byte ;
   K1013FDC: TK1013FDC;
+  IrqBus: TIrqBus;
+  Timer002: T6530Timer;
+  Timer003: T6530Timer;
 
   { second 6530 registers A, B Data direction, Data}
 
@@ -86,20 +89,12 @@ var
   CLKRDI1,
   CLKRDT1      : integer ;
 
-  Timerdivisor1 : integer ;
-  Timer1        : integer ;
-  Timer1On      : boolean ;
-
   CLK1T2,
   CLK8T2,
   CLK64T2,
   CLK1024T2,
   CLKRDI2,
   CLKRDT2      : integer ;
-
-  Timerdivisor2 : integer ;
-  Timer2        : integer ;
-  Timer2On      : boolean ;
 
 {
 Control of TTY
@@ -156,6 +151,7 @@ Application connector 21-V = PA0 - O3 KB Row 3 connected via switch/jumper
 function ReadMem(address : word) : byte ;
 procedure writeMem(address : word ; data: byte) ;
 procedure ResetKIM1 ;
+procedure ResetKeyKIM1 ;
 procedure Onestep ;
 procedure OutChar(kar : char) ;
 
@@ -258,21 +254,55 @@ end;
 procedure AfterStep ;
 
 begin
-  { timer RRIOTs free running }
-  memory[$1744] := memory[$1744] - Cycles ;
-  memory[$1704] := memory[$1704] - Cycles ;
+  Timer002.Tick(Cycles) ;
+  Timer003.Tick(Cycles) ;
 end;
 
 procedure Onestep ;
 
+var
+  IrqMasked : boolean ;
+
 begin
-  Onestep65 ;
+  IrqMasked := IsInterruptSet ;
+  if Waiting
+    then
+      cycles := 1
+    else
+      begin
+        Onestep65 ;
+        { PLP, CLI and SEI change the I flag after the interrupt is sampled }
+        if not (opcode in [$28, $58, $78])
+          then
+            IrqMasked := IsInterruptSet ;
+        DoCheckProfiler(opcode) ;
+      end ;
   TotalCycles := TotalCycles + cycles ;
-  DoCheckProfiler(opcode) ;
-  AfterSTep ;
+  AfterStep ;
+  if IrqBus.IsAsserted
+    then
+      begin
+        { WAI ends even if the interrupt is masked }
+        Waiting := False ;
+        if not IrqMasked
+          then
+            begin
+              cycles := 0 ;
+              IRQ ;
+              TotalCycles := TotalCycles + cycles ;
+              AfterStep ;
+            end ;
+      end ;
 end ;
 
 {$IFDEF KIM1}
+
+{ The 6530 timer is selected by address line A2 }
+function IsTimerRegister(address, base : word) : boolean ;
+begin
+  IsTimerRegister := (address >= base) and (address <= base + $0B) and
+                     ((address and $04) <> 0) ;
+end ;
 
 function ReadMem(address : word) : byte ;
 var
@@ -356,6 +386,9 @@ begin
       else if address = aPBDD2
          then
            Readmem := PBDD2
+      else if IsTimerRegister(address, aCLK1T2)
+        then
+          Readmem := Timer003.ReadRegister(address and $0F)
        else
          ReadMem := memory[address] ;
        exit
@@ -421,6 +454,9 @@ begin
       else if address = aPBDD
         then
           Readmem := PBDD
+      else if IsTimerRegister(address, aCLK1T1)
+        then
+          Readmem := Timer002.ReadRegister(address and $0F)
       else
         ReadMem := memory[address] ;
       exit
@@ -651,30 +687,9 @@ end ;
          ShowLED(LEDDisplayNumber, SAD) ;
           PB0 bit determines echo }
        end
-   else if address = aCLK1T1
+   else if IsTimerRegister(address, aCLK1T1)
      then
-       begin
-         Timer1On := true ;
-         TimerDivisor1 := 1
-       end
-   else if address = aCLK8T1
-     then
-       begin
-         Timer1On := true ;
-         TimerDivisor1 := 8
-       end
-   else if address = aCLK64T1
-     then
-       begin
-         Timer1On := true ;
-         TimerDivisor1 := 64
-       end
-   else if address = aCLK1024T1
-     then
-       begin
-         Timer1On := true ;
-         TimerDivisor1 := 1024
-       end
+       Timer002.WriteRegister(address and $0F, data)
    { second 6530-003 }
    else if address = aPADD2
      then
@@ -701,30 +716,9 @@ end ;
          else
            ShowPBleds(SBD2 AND PBDD2 )
        end
-   else if address = aCLK1T2
+   else if IsTimerRegister(address, aCLK1T2)
      then
-       begin
-         Timer2On := true ;
-         TimerDivisor1 := 1
-       end
-   else if address = aCLK8T2
-     then
-       begin
-         Timer2On := true ;
-         TimerDivisor1 := 8
-       end
-   else if address = aCLK64T2
-     then
-       begin
-         Timer2On := true ;
-         TimerDivisor1 := 64
-       end
-    else if address = aCLK1024T2
-      then
-        begin
-          Timer2On := true ;
-          TimerDivisor1 := 1024
-        end
+       Timer003.WriteRegister(address and $0F, data)
 
     else if K1013FDC.IsEnabled and
             (address >= K1013FDC.GetSystemBlock + $1FE8) and
@@ -780,16 +774,14 @@ end ;
    CLK1024T1  := 0 ;
    CLKRDI1 := 0 ;
    CLKRDT1 := 0 ;
-   TimerDivisor1 := 1 ;
-   Timer1On := false ;
    CLK1T2  := 0 ;
    CLK8T2  := 0 ;
    CLK64T2 := 0 ;
    CLK1024T2  := 0 ;
    CLKRDI2 := 0 ;
    CLKRDT2 := 0 ;
-   TimerDivisor2 := 1 ;
-   Timer2On := false ;
+   Timer002.Reset ;
+   Timer003.Reset ;
  end;
 
  procedure PATCHKIMROM ;
@@ -886,6 +878,12 @@ end ;
    Reset6502 ;
  end;
 
+ procedure ResetKeyKIM1 ;
+ begin
+   ResetRRIOTs ;
+   Reset6502 ;
+ end;
+
   procedure ResetCPU ;
  begin
       ResetKIM1 ;
@@ -893,6 +891,9 @@ end ;
    end;
 
 initialization
+  IrqBus := TIrqBus.Create;
+  Timer002 := T6530Timer.Create(IrqBus);
+  Timer003 := T6530Timer.Create(IrqBus);
   SDShield := TSDShield.Create;
   K1013FDC := TK1013FDC.Create;
   K1013FDC.SetImdController(ImdController);
@@ -902,6 +903,9 @@ initialization
 finalization
   SDShield.Free;
   K1013FDC.Free;
+  Timer003.Free;
+  Timer002.Free;
+  IrqBus.Free;
 
 end.
 

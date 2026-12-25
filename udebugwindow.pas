@@ -976,7 +976,7 @@ end;
 
 procedure TFdebugwindow.bResetClick(Sender: TObject);
 begin
-  Reset6502 ;
+  ResetKeyKIM1 ;
 end;
 
 procedure TFdebugwindow.bstepnClick(Sender: TObject);
@@ -1150,7 +1150,7 @@ begin
             then
               begin
                 Resetkeypressed := false ;
-                Reset6502 ;
+                ResetKeyKIM1 ;
               end;
         end;
       Application.ProcessMessages ;
