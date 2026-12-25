@@ -159,12 +159,18 @@ implementation
 
 uses
   u6502cpu, uconsole, umainkim1sim, udebugwindow,
-  utapeload, utapesave, uprofiler, uk1008  ;
+  utapeload, utapesave, uprofiler, uk1008, uttyrx  ;
 
 const
+  aCNTL30 = $17F2 ; { monitor TTY bit time count, low byte }
+  aCNTH30 = $17F3 ; { monitor TTY bit time count, high byte }
+
   {$I 6530-002.inc }
   {$I 6530-003.inc }
   {$I kimsimrom.inc }
+
+var
+  TtyRx : TTtyRxLine ;
 
  { RAM ROM I/O
 
@@ -256,6 +262,10 @@ procedure AfterStep ;
 begin
   Timer002.Tick(Cycles) ;
   Timer003.Tick(Cycles) ;
+  { TTY hardware echo while PB0 is high }
+  if TtyRx.Tick(Cycles) and ((SBD and PBDD and $01) <> 0)
+    then
+      OutChar(TtyRx.LastChar) ;
 end;
 
 procedure Onestep ;
@@ -296,6 +306,15 @@ begin
 end ;
 
 {$IFDEF KIM1}
+
+function TtyBitTime : integer ;
+{ cycles of one bit of the monitor GETCH loop: the DELAY routine plus 22 }
+var
+  Loops : integer ;
+begin
+  Loops := 256 * memory[aCNTH30] + memory[aCNTL30] + 1 ;
+  TtyBitTime := 24 + 14 * Loops + 6 * (memory[aCNTH30] + 1) + 22 ;
+end ;
 
 { The 6530 timer is selected by address line A2 }
 function IsTimerRegister(address, base : word) : boolean ;
@@ -346,7 +365,7 @@ begin
       if address = ACIAbaseAddress
         then
           begin
-            if KeyAvailable
+            if KeyAvailable or TtyRx.Active
               then
                { Receiver Data Register Full and Transmit Data Register Empty }
                 Readmem := 3
@@ -356,7 +375,13 @@ begin
           end
       else if address = (ACIAbaseAddress + 1)
         then
-          Readmem := ord(VT_Readkey)
+          begin
+            if TtyRx.Active
+              then
+                Readmem := ord(TtyRx.Take)
+              else
+                Readmem := ord(VT_Readkey) ;
+          end
       else
          ReadMem := memory[address] ;
       exit
@@ -411,7 +436,7 @@ begin
                     tmp := tmp and $FE
                   else
                     tmp := tmp or $01 ;
-                { PA7 made high to indicate no break }
+                { PA7 is the TTY receive line, low during a break }
                 if VT_Break
                   then
                     begin
@@ -419,7 +444,12 @@ begin
                      VT_break := false ;
                     end
                else
-                 Readmem := tmp or $80 ;
+                 begin
+                   if TTY_on and KeyAvailable and (not TtyRx.Active)
+                     then
+                       TtyRx.Start(VT_Readkey, TtyBitTime) ;
+                   Readmem := (tmp and $7F) or TtyRx.Level ;
+                 end ;
              end
           else if breaksetting = focal
             then
@@ -782,6 +812,7 @@ end ;
    CLKRDT2 := 0 ;
    Timer002.Reset ;
    Timer003.Reset ;
+   TtyRx.Reset ;
  end;
 
  procedure PATCHKIMROM ;
@@ -801,6 +832,11 @@ begin
   memory[$1EA0] := $4C ;
   memory[$1EA1] := $09 ;
   memory[$1EA2] := $15 ;
+  { DET1 is bypassed: preset the bit time it measures at about 9600 baud }
+  memory[aCNTL30] := $03 ;
+  memory[aCNTH30] := $00 ;
+  { the reset routine leaves CNTH30 at $FF for DET1, store $00 instead }
+  memory[$1C2B] := $00 ;
   { patch RUBOUT to DEL }
   memory[$1DE0] := $07 ;
   { patch tape routines }
@@ -894,6 +930,7 @@ initialization
   IrqBus := TIrqBus.Create;
   Timer002 := T6530Timer.Create(IrqBus);
   Timer003 := T6530Timer.Create(IrqBus);
+  TtyRx := TTtyRxLine.Create;
   SDShield := TSDShield.Create;
   K1013FDC := TK1013FDC.Create;
   K1013FDC.SetImdController(ImdController);
@@ -903,6 +940,7 @@ initialization
 finalization
   SDShield.Free;
   K1013FDC.Free;
+  TtyRx.Free;
   Timer003.Free;
   Timer002.Free;
   IrqBus.Free;
