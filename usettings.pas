@@ -332,6 +332,7 @@ if SerialOut
       SerialOut := true ;
       Fconsole.visible := false ;
       BUseSerialPort.caption := 'Use Console' ;
+      SwitchTTYon ;
     end;
 end ;
 
