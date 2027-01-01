@@ -1265,6 +1265,7 @@ begin
       begin
         KIMKeyPressed := true ;
         KIMkeynumber  := kimkey ;
+        Keyscans      := 0 ;
       end
    else if KIMkey = KIMkeyRS
      then
@@ -1566,10 +1567,7 @@ begin
    STTKIMPressed
  else if (KIMkey > -1)
    then
-     begin
-       KIMkeypressed := true ;
-       KIMkeynumber := KIMkey
-     end;
+     KIMkeyboardCommand(KIMkey) ;
 end;
 
 procedure TfKIM1SIM.Imagekim1Click(Sender: TObject);

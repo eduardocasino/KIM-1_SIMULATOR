@@ -141,7 +141,7 @@ Application connector 21-V = PA0 - O3 KB Row 3 connected via switch/jumper
   { O4 - O9 LED display number 1-6 }
   LEDdisplayNumber      : integer ;
 
-  { O0-O3 key scanning }
+  { O0-O3 key scanning, scans that have seen the last key }
   Keyscans        : integer ;
 
   { tape handling }
@@ -164,6 +164,9 @@ uses
 const
   aCNTL30 = $17F2 ; { monitor TTY bit time count, low byte }
   aCNTH30 = $17F3 ; { monitor TTY bit time count, high byte }
+
+  { a key stays pressed for this number of scans, about 0.1 seconds on a KIM-1 }
+  KeyDownScans = 30 ;
 
   {$I 6530-002.inc }
   {$I 6530-003.inc }
@@ -548,9 +551,13 @@ begin
         then
           begin
              DoMessages ;
-             if KIMkeypressed
+             { a key that no program reads is released, some programs wait for that }
+             if KIMkeypressed and (Keyscans < KeyDownScans)
               then
-                A := $FF
+                begin
+                  A := $FF ;
+                  inc(Keyscans) ;
+                end
               else
                 A := 0 ;
             SetZero(A = 0) ;
