@@ -216,6 +216,9 @@ uses
     keyE: TSpeedButton;
     keyF: TSpeedButton;
     keyboardbackgroundSSToff: TImage;
+    keyboardpressed: TImage;
+    PressedKey: TPaintBox;
+    PressedKeyTimer: TTimer;
     led1b: TImage;
     led1c: TImage;
     led1d: TImage;
@@ -327,6 +330,7 @@ uses
     procedure keyEClick(Sender: TObject);
     procedure keyFClick(Sender: TObject);
     procedure keyGOClick(Sender: TObject);
+    procedure keyMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure keyPCClick(Sender: TObject);
     procedure keyPLUSClick(Sender: TObject);
     procedure keyRSClick(Sender: TObject);
@@ -364,11 +368,16 @@ uses
     procedure MWsettingsClick(Sender: TObject);
     procedure MwsymboltableClick(Sender: TObject);
     procedure MwwatchClick(Sender: TObject);
+    procedure PressedKeyPaint(Sender: TObject);
+    procedure PressedKeyTimerTimer(Sender: TObject);
     procedure SerialPortRxData(Sender: TObject);
     procedure TTY_switch_offClick(Sender: TObject);
     procedure TTY_switch_onClick(Sender: TObject);
 
   private
+    KeypadKeys : array of TSpeedButton ;   { by key number }
+
+    procedure ShowPressedKey(Key : TControl) ;
 
   public
     procedure ApplySerialPortConfig;
@@ -1477,6 +1486,8 @@ begin
   keyD.sendtoback ;
   keyE.sendtoback ;
   keyF.sendtoback ;
+  KeypadKeys := [key0, key1, key2, key3, key4, key5, key6, key7, key8, key9, keyA, keyB, keyC, keyD, keyE, keyF,
+                 keyAD, keyDA, keyPLUS, keyGO, keyPC, keyST, keyRS] ;
 
   k1008enabled := false ;
   ApplySlowDownSetting ;
@@ -1560,6 +1571,8 @@ begin
   else if ((key = 'R') or (key ='r')) then
     KIMkey := KIMkeyRS ;
  { ignore other keys }
+ if KIMkey > -1 then
+   ShowPressedKey(KeypadKeys[KIMkey]) ;
  if KIMKey = KIMkeyRS then
    ResetKIMPressed
  else if KIMKey = KIMkeyST then
@@ -1866,6 +1879,41 @@ begin
   Irun.visible := true ;
   Istop.visible:= false ;
   stoprunkey := true ;
+end;
+
+procedure TfKIM1SIM.ShowPressedKey(Key : TControl) ;
+begin
+  PressedKey.BoundsRect := Key.BoundsRect ;
+  PressedKey.Visible := true ;
+  PressedKeyTimer.Enabled := false ;
+  PressedKeyTimer.Enabled := true ;
+end ;
+
+procedure TfKIM1SIM.PressedKeyPaint(Sender: TObject);
+  { draws the part of the picture that is over the key }
+var
+  R : TRect ;
+
+begin
+  R := keyboardpressed.DestRect ;
+  R.Offset(keyboardpressed.Left - PressedKey.Left, keyboardpressed.Top - PressedKey.Top) ;
+  PressedKey.Canvas.StretchDraw(R, keyboardpressed.Picture.Graphic) ;
+end;
+
+procedure TfKIM1SIM.PressedKeyTimerTimer(Sender: TObject);
+  { the key stays down while the mouse holds it }
+begin
+  if GetCaptureControl = nil then
+    begin
+      PressedKeyTimer.Enabled := false ;
+      PressedKey.Visible := false ;
+    end ;
+end;
+
+procedure TfKIM1SIM.keyMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  if Button = mbLeft then
+    ShowPressedKey(Sender as TControl) ;
 end;
 
 procedure TfKIM1SIM.key0Click(Sender: TObject);
