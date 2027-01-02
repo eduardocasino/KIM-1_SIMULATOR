@@ -170,7 +170,6 @@ const
   { True : BS and DEL erase the character at the cursor and move left, as it
            was before V1.5
     False: they only move left, as a real VT100 does for BS }
-  BackspaceErases = False;
   InitFColor     = TColor($89FDAF);
   InitBColor     = clBlack;
   FontName       = 'Hack VT100';
@@ -284,8 +283,10 @@ var
   CellDirty  : array[1..MaxLines, 1..MaxRows] of Boolean;
   FullRedraw : Boolean;
 
-procedure BuildGraphicsMap;     forward;
+  BackspaceErases : boolean ;
 
+
+procedure BuildGraphicsMap;     forward;
 
 { Fill a rectangle on the shared BGRABitmap back-buffer. }
 procedure BGRAFillRect(X, Y, W, H: Integer; AColor: TColor); inline;
@@ -330,6 +331,7 @@ end;
 procedure TFconsole.FormCreate(Sender: TObject);
 begin
   LoadConsoleFont;
+
 
   Scaled        := True;
   ShowInTaskBar := stAlways;
@@ -384,6 +386,7 @@ begin
 
   SetConsoleConfig(InitFColor, InitBColor);
   BuildGraphicsMap;
+  BackspaceErases := false ;
 end;
 
 { Scrollback ring-buffer index helper
@@ -636,15 +639,15 @@ procedure VT_ShowChar(kar: Char);
   begin
     if MCursor.Row > 1 then
     begin
-      if BackspaceErases then
-      begin
-        ConsoleText[MCursor.Line, MCursor.Row]   := ClearChar;
-        ConsoleFColor[MCursor.Line, MCursor.Row] := FColor;
-        ConsoleBColor[MCursor.Line, MCursor.Row] := BColor;
-        ConsoleStyle[MCursor.Line, MCursor.Row]  := CStyle;
-        CellDirty[MCursor.Line, MCursor.Row]     := True;
-      end;
       Dec(MCursor.Row);
+      if BackspaceErases = true then
+        begin
+          ConsoleText[MCursor.Line, MCursor.Row]   := ClearChar;
+          ConsoleFColor[MCursor.Line, MCursor.Row] := FColor;
+          ConsoleBColor[MCursor.Line, MCursor.Row] := BColor;
+          ConsoleStyle[MCursor.Line, MCursor.Row]  := CStyle;
+          CellDirty[MCursor.Line, MCursor.Row]     := True;
+        end;
     end;
   end;
 

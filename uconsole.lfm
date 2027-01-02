@@ -13,12 +13,12 @@ object Fconsole: TFconsole
   Font.Name = 'Segoe UI'
   Font.Pitch = fpVariable
   Font.Quality = fqDraft
-  LCLVersion = '4.6.0.0'
   OnActivate = FormActivate
   OnCreate = FormCreate
   OnKeyDown = FormKeyDown
   OnMouseWheel = FormMouseWheel
   OnUTF8KeyPress = FormUTF8KeyPress
+  LCLVersion = '3.8.0.0'
   object ConsoleBox: TPaintBox
     Left = 112
     Height = 83
