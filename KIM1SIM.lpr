@@ -115,6 +115,9 @@ uses
   Interfaces, // this includes the LCL widgetset
   Forms, LazSerialPort,
   { you can add units after this }
+  {$IFDEF LCLCocoa}
+  umacmenu,
+  {$ENDIF}
   umainkim1sim, u6502cpu, uconsole, udebugwindow, udisassemble6502, ukim1imd, ukim1,
   ufileload, ufilesave, savehexformats, loadhexformats, usymboltable, urriot,
   uwatchbreak, uprofiler, utapeload, utapesave, usettings, uk1008, uloadK1008,
