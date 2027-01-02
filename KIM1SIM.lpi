@@ -259,6 +259,10 @@
       <OtherUnitFiles Value="k-1008 images"/>
       <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
+    <Conditionals Value="if TargetOS=&apos;darwin&apos; then
+  AfterBuild := &apos;sh mkbundle.sh&apos;
+else
+  AfterBuild := &apos;&apos;;"/>
     <Linking>
       <Debugging>
         <DebugInfoType Value="dsDwarf2Set"/>
@@ -275,6 +279,9 @@
         <ShowNotes Value="False"/>
         <ShowHints Value="False"/>
       </Verbosity>
+      <ExecuteAfter>
+        <Command Value="$(AfterBuild)"/>
+      </ExecuteAfter>
     </Other>
   </CompilerOptions>
   <Debugging>

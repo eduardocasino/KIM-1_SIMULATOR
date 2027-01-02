@@ -290,6 +290,7 @@ Start Lazarus and open KIM1SIM.lpi
 - Start the IDE by clicking on `KIM1SIM.lpi`
 - Build with Run - Build
 - On Windows a Setup installable can be made with Inno Setup, `KIM1SIM.iss` and compile with Inno Studio.
+- On macOS the build makes `KIM1SIM.app`, which can be copied to the Applications folder.
 
 **Note** that the font used is Courier New. Install ttf `cour.ttf` on Linux in `/home/pi/.fonts` to prevent substitution with artefacts.
 
